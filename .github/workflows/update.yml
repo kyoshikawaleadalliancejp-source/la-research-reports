@@ -1,0 +1,36 @@
+name: 公開レポートの更新
+on:
+  schedule:
+    - cron: '7 4 * * *'  # 毎日13:07（日本時間）
+  push:
+    branches: [main]             # プログラムを直したときも動かす
+  workflow_dispatch:              # 「Run workflow」ボタンで手動でも動かせる
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: noteから3記事を選ぶ
+        run: python3 pick_reports.py reports.json
+      - name: 変わったときだけ記録する
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports.json
+          git diff --cached --quiet || (git commit -m "公開レポートを更新" && git push)
+      - name: 公開する
+        run: mkdir -p site && cp reports.json site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
